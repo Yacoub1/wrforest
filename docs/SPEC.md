@@ -152,6 +152,27 @@ All in `notebooks/`, numbered, each opens with a short "what this shows" cell an
 | `01_hrc_data.ipynb` | Use case: load the HH and HR demos; summary statistics (samples, max force, max speed) with their definitions stated; force/velocity time series; the D1–D5 split. Cites the paper as the data source. It does not try to reproduce Tables 2–3 (owner decision 2026-12-21; the legacy definitions are documented in `docs/legacy_inventory.md` §11.2). |
 | `02_rf_vs_wrf_offline.ipynb` | Use case: RF vs WRF per axis (x/y/z) on HH and HR with the D1–D5 protocol; predicted vs. measured velocity on D5; NRMSE (Eq. 9–10); state the hyperparameters used. It does not compare against the paper's figures (owner decision 2026-12-21). |
 | `03_closed_loop_control.ipynb` | Simulated closed loop of paper Fig. 3 (see §6). |
+| `04_quadruple_tank_benchmark.ipynb` | Added 2026-12-21 at the owner's request: tree ensembles in a closed loop on a standard process-control benchmark, compared with other controllers, with animations (see §6a). |
+
+## 6a. Benchmark notebook (04)
+- **Plant:** quadruple-tank process, K.H. Johansson, IEEE TCST 8(3) (2000), Eq. 1, minimum-phase
+  point P−.
+  - Tables I–II values and the P− PI tuning are taken as quoted in Saeed, Uddin & Katebi (WASET
+    2010, Table II), cross-checked with arXiv:1901.03315.
+  - Steady state from Eq. 1 at the published voltages is within 0.2 cm of the published levels
+    (the published values are rounded).
+- **Contenders:**
+  - decentralised PI (Johansson tuning);
+  - NMPC with the exact model, offset-free by DMC output-bias correction;
+  - learned inverse-model feedforward + the same PI, for RF, WRF, MLP and GP. All four are trained
+    on the same open-loop identification data, split trees / weights / validation as in paper §5.2.
+- **Scenarios:** set-point tracking, then a 30 % loss of pump 1's gain at 360 s. In the fault run a
+  WRF also re-weights its trees online with `partial_fit_weights` (extension).
+- **Chosen for this repo:** every other number, as listed in `notebooks/_support/quadtank.py` →
+  `Setup`, `Plant` limits and the controller defaults.
+- **Result:** reported as it came out. The trees work in the loop but do not beat PI; MLP and GP
+  do slightly better; online weighting learned the gain loss but made tracking worse. The notebook
+  states this.
 
 ## 6. Closed-loop control notebook (03)
 

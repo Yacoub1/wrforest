@@ -1,13 +1,13 @@
 [project]
 name = "wrforest"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Weighted Random Forest (WRF) regression: a scikit-learn compatible random forest whose per-tree weights are learned."
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Ali Al-Yacoub" }]
 keywords = ["random forest", "weighted random forest", "regression", "scikit-learn", "ensemble"]
 classifiers = [
-    "Development Status :: 2 - Pre-Alpha",
+    "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
@@ -27,6 +27,8 @@ dependencies = [
 ]
 
 [project.urls]
+Repository = "https://github.com/Yacoub1/wrforest"
+Changelog = "https://github.com/Yacoub1/wrforest/blob/main/CHANGELOG.md"
 Paper = "https://doi.org/10.1016/j.rcim.2020.102111"
 
 [build-system]

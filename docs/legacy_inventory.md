@@ -653,8 +653,8 @@ data is the missing `moving_object_with_robot_nope/data/trail*` folders.
 
 ## 11. Paper data and code found on the external drive (2026-12-21)
 
-The owner pointed to an external NTFS drive, `/media/aayacoub/7E8FE77B1C6BB988` (466 GB, call it
-`$DRIVE`). It is a personal backup that also holds unrelated private material. The search was
+The owner pointed to an external backup drive (call it `$DRIVE`). It also holds material
+unrelated to this project. The search was
 **limited to file and folder names** matching the trial patterns. Only the research folders named
 below were opened, and they were opened read-only. Nothing on the drive was modified.
 

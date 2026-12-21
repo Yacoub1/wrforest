@@ -45,9 +45,16 @@ Follow `docs/LEGACY_TRIAGE.md`.
 - [x] All run top-to-bottom via `pytest --nbmake` on sample data (≈ 4 min in total locally;
       CI timeout raised to 900 s per notebook).
 
-## Phase 5 — Docs and release prep
-- [ ] README: what WRF is (3–4 sentences), install, 10-line usage example, notebook index,
+## Phase 4b — Benchmark notebook ✅ (2026-12-21, owner request)
+- [x] `04_quadruple_tank_benchmark.ipynb`: quadruple-tank benchmark (Johansson 2000); PI, NMPC,
+      RF/WRF/MLP/GP + PI; pump-fault scenario with online weighting; two animations. Runs in
+      about 5 min; see SPEC §6a.
+
+## Phase 5 — Docs and release prep ✅ (2026-12-21, except the owner decisions)
+- [x] README: what WRF is (3–4 sentences), install, 10-line usage example, notebook index,
       how to cite, relation to the paper, known deviations from the paper.
-- [ ] `docs/legacy_inventory.md` kept as provenance record (or moved to `docs/provenance.md`).
-- [ ] Version 0.1.0, CHANGELOG.
+- [x] `docs/legacy_inventory.md` kept as provenance record (or moved to `docs/provenance.md`).
+      Kept in place; the local drive path in §11 was replaced by `$DRIVE`.
+- [x] Version 0.1.0, CHANGELOG. `poetry build` gives a 16 KB wheel/sdist with only `src/`,
+      README, LICENSE and pyproject; the README example runs from the installed wheel.
 - [ ] ⏸ Owner decides: GitHub public, PyPI name, Zenodo DOI, data release route.

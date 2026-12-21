@@ -9,6 +9,7 @@ Each notebook shows one use of `wrforest`. They run top to bottom on the bundled
 | `01_hrc_data.ipynb` | Use case: human–robot co-manipulation data. |
 | `02_rf_vs_wrf_offline.ipynb` | Use case: RF vs WRF on the co-manipulation data. |
 | `03_closed_loop_control.ipynb` | Use case: simulated closed-loop control. |
+| `04_quadruple_tank_benchmark.ipynb` | Benchmark: tree ensembles in a closed loop on the quadruple-tank process vs PI, NMPC, MLP and GP, with animations. |
 
 `_support/` holds helper code for these notebooks only. The `wrforest` package never imports it.
 Install the notebook dependencies with `poetry install --with dev,notebooks`.
