@@ -1,6 +1,7 @@
 # Notebooks
 
-Each notebook shows one use of `wrforest`. They are added in Phase 4 (`docs/PLAN.md`).
+Each notebook shows one use of `wrforest`. They run top to bottom on the bundled sample data
+(`data/sample/`) in a few minutes; set `KIND = "processed"` in 01–03 for the full-rate data.
 
 | Notebook | Content |
 |---|---|

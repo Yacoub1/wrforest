@@ -37,12 +37,13 @@ Follow `docs/LEGACY_TRIAGE.md`.
       (owner decision 2026-12-21; no LFS needed).
 - [x] Data licence: CC BY 4.0, `data/LICENSE.md` (owner decision 2026-12-21; code stays MIT).
 
-## Phase 4 — Notebooks
-- [ ] `00_quickstart` (synthetic only).
-- [ ] `01_hrc_data`: co-manipulation use case (data, statistics with stated definitions, D1–D5 split). No paper reproduction.
-- [ ] `02_rf_vs_wrf_offline`: RF vs WRF on the use case with the D1–D5 protocol and NRMSE. No side-by-side with the paper.
-- [ ] `03_closed_loop_control` per SPEC §6.
-- [ ] All run top-to-bottom via `pytest --nbmake` on sample data.
+## Phase 4 — Notebooks ✅ (2026-12-21)
+- [x] `00_quickstart` (synthetic only).
+- [x] `01_hrc_data`: co-manipulation use case (data, statistics with stated definitions, D1–D5 split). No paper reproduction.
+- [x] `02_rf_vs_wrf_offline`: RF vs WRF on the use case with the D1–D5 protocol and NRMSE. No side-by-side with the paper.
+- [x] `03_closed_loop_control` per SPEC §6 (deviations recorded there).
+- [x] All run top-to-bottom via `pytest --nbmake` on sample data (≈ 4 min in total locally;
+      CI timeout raised to 900 s per notebook).
 
 ## Phase 5 — Docs and release prep
 - [ ] README: what WRF is (3–4 sentences), install, 10-line usage example, notebook index,

@@ -60,7 +60,7 @@ jobs:
       - name: Execute notebooks (sample data)
         run: |
           if ls notebooks/*.ipynb >/dev/null 2>&1; then
-            poetry run pytest --nbmake notebooks/
+            poetry run pytest --nbmake --nbmake-timeout=900 notebooks/
           else
             echo "No notebooks yet (Phase 4)."
           fi

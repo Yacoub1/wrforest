@@ -182,6 +182,15 @@ f_H ──► WRF (per-axis) ──► v_ref ──►(+)──► PI ──► 
 - **Outputs:** trajectories, interaction force over time, time-to-goal, mean interaction force for
   RF vs WRF (Figs. 15–16 style). State plainly that simulated numbers are not comparable with the
   paper's experimental ones.
+- **Phase 4 deviations (2026-12-21):**
+  - The human stand-in gets an integral term, `+ K_i ∫(x_goal − x) dt`, with anti-windup at the
+    force limit. In trials, the pure spring-damper never compensated the learned map's errors, and
+    no run reached the goal.
+  - The world → sensor rotation and the lever arm `r` are estimated from the training demo
+    (Kabsch alignment of force with velocity; least-squares `r`). The recordings do not contain the
+    transform, and the model expects a sensor-frame wrench.
+  - Notebook 03 uses `n_estimators = 20` for speed.
+  - The sim code lives in `notebooks/_support/closed_loop.py`.
 - **Robot:** the paper's experiments used only the Motoman SDA10D. Describe the simulated plant as a
   generic velocity-controlled arm with the SDA10D's HR speed limit; never refer to a UR10.
 - **Optional (only if Motoman deployment code is found):** a markdown cell describing how the
