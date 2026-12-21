@@ -32,4 +32,4 @@ If you use this software, please cite the paper (see `CITATION.cff`).
 
 ## Licence
 
-MIT, see `LICENSE`.
+Code: MIT, see `LICENSE`. Data in `data/`: CC BY 4.0, see `data/LICENSE.md`.

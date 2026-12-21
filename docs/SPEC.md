@@ -135,7 +135,9 @@ Legacy demonstrations are converted once by `notebooks/_support/convert_legacy.p
     columns: t [s], Fx Fy Fz [N], Tx Ty Tz [N·m], x y z [m], vx vy vz [m/s], demo_id, source
 
 Units, frames (robot base vs VICON, paper Fig. 7) and the sample rate must be confirmed from legacy
-code and written in `data/README.md`. If velocity has to be recomputed from positions, document the
+code and written in `data/README.md`. *Done in Phase 3:* N, N·m (torque scale assumed), m, m/s; wrench in the
+F/T sensor frame, pose in the VICON `/world` frame; HH ≈ 199.8 Hz, HR 100.0 Hz. Velocity is a
+central difference over the mean sample interval (chosen for this repo; see `data/README.md`). If velocity has to be recomputed from positions, document the
 differentiation/filtering used and check that it reproduces the legacy velocity columns.
 
 A small sample (`data/sample/`, < 2 MB, subsampled) is committed so notebooks run in CI.
@@ -194,6 +196,7 @@ f_H ──► WRF (per-axis) ──► v_ref ──►(+)──► PI ──► 
   participants. Before committing or publishing any real data, the owner confirms (a) whether it is
   already in the Loughborough data repository (then link it, don't duplicate), and (b) that the
   university/project allows release. Until then only the code and synthetic data are public.
-  **2026-12-21: the owner approved publishing the co-manipulation demos as a use-case dataset;**
-  how they are packaged (sample vs. full, Git LFS or archive) is decided in Phase 3.
+  **2026-12-21: the owner approved publishing the co-manipulation demos as a use-case dataset.**
+  Phase 3: full processed data (9.5 MB) and the sample are committed to git; data licence
+  **CC BY 4.0** (`data/LICENSE.md`), code MIT.
 - Zenodo archive of the GitHub release for a citable software DOI (owner's go-ahead).

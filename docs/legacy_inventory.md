@@ -1169,3 +1169,17 @@ What each group is and what to do with it:
 | `moving_object_with_robot/notebooks/motionmode_RFmodel_17_03_s1` | 1 | 1.8 MB | .pkl×1 | 2017-03-24 |
 | `moving_object_with_robot/notebooks/motionmode_RFmodel_24_03_s1` | 1 | 2.4 MB | .pkl×1 | 2017-03-24 |
 | **Total** | **2066** | **3.4 GB** | | |
+
+### 11.10 Phase 3 conversion (2026-12-21)
+
+`notebooks/_support/convert_legacy.py` reads the `*_sync.csv` pairs of the 10 demos (§11.1) and
+writes `data/processed/` and `data/sample/`. Re-computed from the converted files with the legacy
+definitions (§11.2), max force matches Tables 2–3 exactly for all 10 demos. New findings, documented
+in `data/README.md`:
+- The legacy code never scaled **torque**. The repo assumes the same 10⁻⁶ counts-per-unit as force.
+- The **HH VICON header stamps jitter**: the 1st–99th percentile interval is 2.7–7.3 ms around 5 ms.
+  Velocity therefore uses the mean sample interval.
+- **HH4** (`trail4_Ali_02_8`), row 8,961: its stamp is 0.19 ms earlier than the previous one. The
+  position is in sequence, so the row order is kept.
+- The physical board speed in HR is about 0.1 m/s, against the paper's 0.06 m/s "max speed"
+  (legacy fixed 0.04 s divisor, §11.2).

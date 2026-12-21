@@ -19,8 +19,6 @@ htmlcov/
 # Notebooks
 .ipynb_checkpoints/
 
-# Data produced by notebooks/_support (Phase 3); only data/sample/ is committed for now.
-data/processed/
 
 # Editors / OS
 .vscode/

@@ -27,11 +27,15 @@ Follow `docs/LEGACY_TRIAGE.md`.
 - [x] All SPEC §3 tests pass; coverage ≥ 90 % on `src/` (99 %).
 - [x] Docstrings cite paper equations; extensions labelled.
 
-## Phase 3 — Data
-- [ ] `notebooks/_support/convert_legacy.py` reads from `$WRF_LEGACY_DIR`, writes
-      `data/processed/` per SPEC §4. Idempotent; no writes outside the repo.
-- [ ] `data/README.md`: provenance, units, frames, sample rate, licence status.
-- [ ] `data/sample/` created (< 2 MB). Full data **not** committed until the owner decides ⏸.
+## Phase 3 — Data ✅ (2026-12-21)
+- [x] `notebooks/_support/convert_legacy.py` reads from `$WRF_LEGACY_DIR`, writes
+      `data/processed/` per SPEC §4. Idempotent (byte-identical re-runs); refuses to write outside
+      the repo; checks row counts against §11.1 of the inventory.
+- [x] `data/README.md`: provenance, units, frames, sample rate, conversion choices.
+- [x] `data/sample/` created (1.8 MB: all 10 demos at ≈ 50 Hz, float32) + `tests/test_sample_data.py`.
+- [x] Full data (`data/processed/`, 9.5 MB, largest file 1.8 MB) committed as plain git files
+      (owner decision 2026-12-21; no LFS needed).
+- [x] Data licence: CC BY 4.0, `data/LICENSE.md` (owner decision 2026-12-21; code stays MIT).
 
 ## Phase 4 — Notebooks
 - [ ] `00_quickstart` (synthetic only).
