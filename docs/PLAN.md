@@ -1,0 +1,48 @@
+# PLAN — build order
+
+Work in phases. Finish each acceptance list before moving on. ⏸ = stop and get the owner's OK.
+
+## Phase 0 — Legacy triage ✅ (2026-12-21)
+Follow `docs/LEGACY_TRIAGE.md`.
+- [x] `docs/legacy_inventory.md` exists and covers every legacy file.
+- [x] All 10 demonstrations identified (`legacy_inventory.md` §11.1).
+- [x] The legacy WRF implementation found and quoted; hyperparameters recovered or listed as missing.
+- [x] H1–H5 resolved; UR10 package summarised and marked out of scope.
+- [x] Owner confirms the mapping (2026-12-21).
+
+## Phase 1 — Scaffold ✅ (2026-12-21, CI not yet run remotely)
+- [x] `poetry new --src` equivalent; PEP 621 `pyproject.toml`; Python ≥ 3.10.
+- [x] Groups: `dev` (pytest, pytest-cov, ruff, mypy, nbmake, nbstripout, pre-commit),
+      `notebooks` (jupyterlab, pandas, pyarrow, matplotlib).
+- [x] Ruff, mypy, pytest config in `pyproject.toml`; pre-commit with ruff + nbstripout.
+- [~] GitHub Actions: lint, type-check, tests on 3.10–3.13, nbmake on `notebooks/` with sample data.
+      Workflow written (`.github/workflows/ci.yml`); not yet run, because there is no remote yet. Only Python 3.12 was tested locally.
+- [x] `README.md` stub, `CITATION.cff`, `LICENSE` placeholder. The licence itself is still for the owner to choose ⏸.
+
+## Phase 2 — Core library
+- [ ] `metrics.nrmse` + tests.
+- [ ] `_solvers.lms` implementing Algorithm 4.1 (fixed loop condition), plus `lstsq`, `nnls`.
+- [ ] `WeightedRandomForestRegressor` per SPEC §2, including `from_forest`, `fit_weights`,
+      `partial_fit_weights`, `predict_trees`.
+- [ ] All SPEC §3 tests pass; coverage ≥ 90 % on `src/`.
+- [ ] Docstrings cite paper equations; extensions labelled.
+
+## Phase 3 — Data
+- [ ] `notebooks/_support/convert_legacy.py` reads from `$WRF_LEGACY_DIR`, writes
+      `data/processed/` per SPEC §4. Idempotent; no writes outside the repo.
+- [ ] `data/README.md`: provenance, units, frames, sample rate, licence status.
+- [ ] `data/sample/` created (< 2 MB). Full data **not** committed until the owner decides ⏸.
+
+## Phase 4 — Notebooks
+- [ ] `00_quickstart` (synthetic only).
+- [ ] `01_hrc_data`: co-manipulation use case (data, statistics with stated definitions, D1–D5 split). No paper reproduction.
+- [ ] `02_rf_vs_wrf_offline`: RF vs WRF on the use case with the D1–D5 protocol and NRMSE. No side-by-side with the paper.
+- [ ] `03_closed_loop_control` per SPEC §6.
+- [ ] All run top-to-bottom via `pytest --nbmake` on sample data.
+
+## Phase 5 — Docs and release prep
+- [ ] README: what WRF is (3–4 sentences), install, 10-line usage example, notebook index,
+      how to cite, relation to the paper, known deviations from the paper.
+- [ ] `docs/legacy_inventory.md` kept as provenance record (or moved to `docs/provenance.md`).
+- [ ] Version 0.1.0, CHANGELOG.
+- [ ] ⏸ Owner decides: GitHub public, PyPI name, Zenodo DOI, data release route.

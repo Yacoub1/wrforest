@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: "wrforest: Weighted Random Forest regression"
+type: software
+authors:
+  - family-names: "Al-Yacoub"
+    given-names: "Ali"
+version: "0.1.0.dev0"
+preferred-citation:
+  type: article
+  title: "Improving human robot collaboration through Force/Torque based learning for object manipulation"
+  authors:
+    - family-names: "Al-Yacoub"
+      given-names: "A."
+    - family-names: "Zhao"
+      given-names: "Y.C."
+    - family-names: "Eaton"
+      given-names: "W."
+    - family-names: "Goh"
+      given-names: "Y.M."
+    - family-names: "Lohse"
+      given-names: "N."
+  journal: "Robotics and Computer-Integrated Manufacturing"
+  volume: 69
+  start: 102111
+  year: 2021
+  doi: "10.1016/j.rcim.2020.102111"

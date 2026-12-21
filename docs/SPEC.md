@@ -1,0 +1,189 @@
+# SPEC — wrforest
+
+**Scope (owner decision, 2026-12-21).** `wrforest` is a generic WRF regressor: trainable on any
+tabular data and usable in any application. Human–robot co-manipulation (force/torque → velocity) is
+**one use case**, shown in the notebooks. Later applications may include, for example, pressure or
+flow control in nonlinear processes. The repo focuses on the WRF method, not on reproducing the
+paper's numbers. The paper is cited as the method's origin.
+
+## 1. Method (from the paper)
+
+### 1.1 Problem (paper §2, Eq. 4–5)
+Map a 6-D wrench to a 3-D Cartesian velocity:
+
+    X_i = [Fx, Fy, Fz, Tx, Ty, Tz]_i  →  Y_i = [vx, vy, vz]_i,   X ∈ R^{N×6}, Y ∈ R^{N×3}
+
+The paper trains **one model per output axis** (R^6 → R^1). In the library this is generalised to
+any `X ∈ R^{N×d}`, `y ∈ R^N` or `R^{N×k}`.
+
+### 1.2 Random Forest (paper §4.1, Eq. 6)
+Standard bagged regression forest; prediction is the mean of the tree outputs. Use
+`sklearn.ensemble.RandomForestRegressor` — do not reimplement trees.
+
+### 1.3 Weighted Random Forest (paper §4.2, Eq. 7–8, Algorithm 4.1)
+After the forest is trained, each tree gets a weight, learned on a **separate dataset**:
+
+    P*(x) = Σ_{j=1..T} w_j · h_j(x) + C0                       (Eq. 7)
+    J(W)  = ½ (Y − W H(X))ᵀ (Y − W H(X))                       (Eq. 8; the "H" superscript in the
+                                                                 paper is a transpose for real data)
+
+Weights are fitted by stochastic gradient descent (LMS) over the tree-prediction matrix
+`H(X) ∈ R^{N×T}` (column j = predictions of tree j):
+
+    for each epoch k ≤ K_max, stop early if J(W) ≤ C_th:
+        for each sample i (shuffled):
+            e_i = y_i − (w · h(x_i) + C0)
+            w  ← w  + α e_i h(x_i)
+            C0 ← C0 + α e_i
+
+**Known issue in the paper's pseudo-code:** line 4 reads `while k ≤ K_max OR J(W) ≤ C_th`. The
+intended condition is `while k ≤ K_max AND J(W) > C_th`. Implement the intended version and note it
+in the docstring.
+
+**Not specified by the paper — decide from legacy code, otherwise choose and document:**
+- weight initialisation: `w = 1/T`, `C0 = 0`, so WRF starts exactly at RF (owner decision 2026-12-21; chosen for this repo, not from the paper),
+- α, K_max, C_th, shuffling, whether weights are constrained (paper: unconstrained),
+- forest hyperparameters (n_estimators, max_features, min_samples_leaf, max_depth).
+
+### 1.4 Data roles (paper §5.2, Fig. 9)
+Five demonstrations per source (human–human "HH", human–robot "HR"):
+D1 train trees · D2 validate/tune RF · D3 fit tree weights · D4 validate/tune WRF · D5 unseen test.
+Splits are **by demonstration**, never by random rows (samples are autocorrelated in time).
+
+### 1.5 Metric (paper Eq. 9–10)
+    NRMSE = sqrt(MSE) / (y_max − y_min)     computed per output axis on the test set.
+
+## 2. Public API
+
+```python
+from wrforest import WeightedRandomForestRegressor, nrmse
+
+class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):
+    def __init__(
+        self,
+        n_estimators: int = 100,
+        *,
+        forest_params: dict | None = None,        # passed to RandomForestRegressor
+        multioutput: Literal["separate", "shared"] = "separate",  # "separate" = paper (one forest per axis)
+        weight_solver: Literal["lms", "lstsq", "nnls"] = "lms",   # "lms" = paper; others are extensions
+        learning_rate: float = 1e-3,              # α
+        max_iter: int = 100,                      # K_max (epochs)
+        tol: float = 0.0,                         # C_th
+        fit_intercept: bool = True,               # C0
+        alpha_ridge: float = 0.0,                 # only for "lstsq"
+        weight_fraction: float = 0.3,             # used only if no X_weight is given
+        shuffle: bool = True,
+        random_state: int | None = None,
+    ): ...
+
+    def fit(self, X, y, *, X_weight=None, y_weight=None) -> Self
+        # trains trees on (X, y); fits weights on (X_weight, y_weight).
+        # If X_weight is None: holds out the LAST `weight_fraction` of rows (contiguous, not random)
+        # and warns that a separate dataset is recommended (paper §4.2).
+    def fit_weights(self, X, y) -> Self           # re-fit weights on a fitted forest
+    def partial_fit_weights(self, X, y) -> Self   # one LMS pass; extension enabling online weighting
+                                                  # (the paper's stated future work)
+    @classmethod
+    def from_forest(cls, forest: RandomForestRegressor, **kwargs) -> Self   # wrap a prefit forest
+    def predict(self, X) -> ndarray
+    def predict_trees(self, X) -> ndarray         # H(X), shape (n_samples, n_outputs, n_estimators)
+
+    # fitted attributes
+    forests_: list[RandomForestRegressor]         # len == n_outputs ("separate") or 1 ("shared")
+    weights_: ndarray                             # (n_outputs, n_estimators)
+    intercept_: ndarray                           # (n_outputs,)
+    weight_history_: list[float]                  # J(W) per epoch, for convergence plots
+
+def nrmse(y_true, y_pred, *, multioutput="raw_values") -> ndarray | float
+```
+
+Module layout:
+```
+src/wrforest/
+  __init__.py        # exports, __version__
+  estimator.py       # WeightedRandomForestRegressor
+  _solvers.py        # lms (Alg. 4.1), lstsq (closed-form ridge), nnls (scipy.optimize.nnls)
+  metrics.py         # nrmse
+  py.typed
+```
+
+## 3. Tests (minimum)
+- sklearn `parametrize_with_checks` passes (use `weight_fraction` path).
+- With `w = 1/T, C0 = 0` and `max_iter=0`, WRF predictions equal RF predictions exactly.
+- LMS converges to the `lstsq` solution (within tolerance) on a well-conditioned synthetic problem.
+- Stopping condition: stops at `max_iter` and early when `J ≤ tol` (regression test for the
+  pseudo-code bug).
+- `multioutput="separate"` gives independent weights per output; `"shared"` uses one forest.
+- `nrmse` matches a hand-computed example; handles constant targets (raise, don't divide by zero).
+- Reproducibility: same `random_state` → identical `weights_`.
+- `fit` with `X_weight=None` uses a contiguous tail split and emits a warning.
+
+## 4. Data format (notebooks only)
+Legacy demonstrations are converted once by `notebooks/_support/convert_legacy.py` into tidy files:
+
+    data/processed/{source}_demo{k}.parquet      source ∈ {HH, HR}, k ∈ 1..5
+    columns: t [s], Fx Fy Fz [N], Tx Ty Tz [N·m], x y z [m], vx vy vz [m/s], demo_id, source
+
+Units, frames (robot base vs VICON, paper Fig. 7) and the sample rate must be confirmed from legacy
+code and written in `data/README.md`. If velocity has to be recomputed from positions, document the
+differentiation/filtering used and check that it reproduces the legacy velocity columns.
+
+A small sample (`data/sample/`, < 2 MB, subsampled) is committed so notebooks run in CI.
+Full data distribution is decided with the owner (see §7).
+
+## 5. Notebooks
+All in `notebooks/`, numbered, each opens with a short "what this shows" cell and the paper section.
+
+| Notebook | Content |
+|---|---|
+| `00_quickstart.ipynb` | WRF on a synthetic nonlinear regression problem; RF vs WRF; weight distribution; LMS convergence (`weight_history_`); comparison of solvers. No robotics. |
+| `01_hrc_data.ipynb` | Use case: load the HH and HR demos; summary statistics (samples, max force, max speed) with their definitions stated; force/velocity time series; the D1–D5 split. Cites the paper as the data source. It does not try to reproduce Tables 2–3 (owner decision 2026-12-21; the legacy definitions are documented in `docs/legacy_inventory.md` §11.2). |
+| `02_rf_vs_wrf_offline.ipynb` | Use case: RF vs WRF per axis (x/y/z) on HH and HR with the D1–D5 protocol; predicted vs. measured velocity on D5; NRMSE (Eq. 9–10); state the hyperparameters used. It does not compare against the paper's figures (owner decision 2026-12-21). |
+| `03_closed_loop_control.ipynb` | Simulated closed loop of paper Fig. 3 (see §6). |
+
+## 6. Closed-loop control notebook (03)
+
+Reproduce the **structure** of paper Fig. 3 in simulation, at the legacy control rate if known
+(else 100 Hz, stated as chosen):
+
+```
+human force model ──► + gravity/payload + sensor bias ──► IFC (subtract model) ──► f_H
+f_H ──► WRF (per-axis) ──► v_ref ──►(+)──► PI ──► u ──► robot velocity plant ──► v, x
+                                      ▲(−)                                         │
+                                      └──────────────── measured v ◄───────────────┘
+```
+
+- **Robot plant:** Cartesian velocity-controlled arm, first-order lag per axis
+  `τ v̇ = u − v`, saturated at 0.06 m/s (the HR safety limit, paper §6.1).
+- **PI on velocity error** `e = v_ref − v_meas` (Fig. 3). Gain scheduling as in paper §5.3 /
+  Table 1: gross gains far from the target, fine gains within 20 mm in the XY plane. Table 1's
+  values (P = 41.0 / I = 0.5 gross, P = 2.5 / I = 0 fine) were tuned for the real robot; in
+  simulation start from them, re-tune if unstable, and say so.
+- **Internal Force Compensation (IFC):** simulated as known payload gravity + constant sensor bias,
+  removed by subtraction. Mention that the real system used a learned compensation model (paper ref
+  [33]); do not reimplement it unless found in legacy code.
+- **Human model (stand-in, clearly labelled):** virtual operator pulling the load towards a goal,
+  `F = K_h (x_goal − x) − D_h ẋ`, saturated, with noise; torques from a fixed lever arm
+  `T = r × F`. This is illustrative only.
+- **Scenarios:** (a) co-manipulation: start → goal (Fig. 10); (b) co-assembly: start → goal with
+  gain switching near the target.
+- **Outputs:** trajectories, interaction force over time, time-to-goal, mean interaction force for
+  RF vs WRF (Figs. 15–16 style). State plainly that simulated numbers are not comparable with the
+  paper's experimental ones.
+- **Robot:** the paper's experiments used only the Motoman SDA10D. Describe the simulated plant as a
+  generic velocity-controlled arm with the SDA10D's HR speed limit; never refer to a UR10.
+- **Optional (only if Motoman deployment code is found):** a markdown cell describing how the
+  trained model was deployed on the SDA10D (ROS-Industrial node, topics, rate, message types), with
+  excerpts quoted from the legacy scripts and their path. No ROS import in the notebook. Code from
+  `ur10_comanipulation(2)` is not used here.
+
+## 7. Release and data rights
+- `CITATION.cff` citing the paper DOI; README "How to cite".
+- Licence: owner decides (suggest BSD-3-Clause to match scikit-learn, or MIT).
+- **Data:** collected at Loughborough University under EPSRC DigiTOP (EP/R032718/1) with human
+  participants. Before committing or publishing any real data, the owner confirms (a) whether it is
+  already in the Loughborough data repository (then link it, don't duplicate), and (b) that the
+  university/project allows release. Until then only the code and synthetic data are public.
+  **2026-12-21: the owner approved publishing the co-manipulation demos as a use-case dataset;**
+  how they are packaged (sample vs. full, Git LFS or archive) is decided in Phase 3.
+- Zenodo archive of the GitHub release for a citable software DOI (owner's go-ahead).

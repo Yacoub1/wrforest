@@ -1,0 +1,28 @@
+# Legacy files and the paper PDF are never committed (CLAUDE.md rules 4 and 8).
+old_files/
+paper/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Notebooks
+.ipynb_checkpoints/
+
+# Data produced by notebooks/_support (Phase 3); only data/sample/ is committed for now.
+data/processed/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
