@@ -17,7 +17,7 @@ Follow `docs/LEGACY_TRIAGE.md`.
 - [x] Ruff, mypy, pytest config in `pyproject.toml`; pre-commit with ruff + nbstripout.
 - [~] GitHub Actions: lint, type-check, tests on 3.10–3.13, nbmake on `notebooks/` with sample data.
       Workflow written (`.github/workflows/ci.yml`); not yet run, because there is no remote yet. Only Python 3.12 was tested locally.
-- [x] `README.md` stub, `CITATION.cff`, `LICENSE` placeholder. The licence itself is still for the owner to choose ⏸.
+- [x] `README.md` stub, `CITATION.cff`, `LICENSE` placeholder. Licence: MIT (owner's choice). Repo: github.com/Yacoub1/wrforest (private).
 
 ## Phase 2 — Core library
 - [ ] `metrics.nrmse` + tests.

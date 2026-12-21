@@ -6,6 +6,8 @@ authors:
   - family-names: "Al-Yacoub"
     given-names: "Ali"
 version: "0.1.0.dev0"
+license: MIT
+repository-code: "https://github.com/Yacoub1/wrforest"
 preferred-citation:
   type: article
   title: "Improving human robot collaboration through Force/Torque based learning for object manipulation"

@@ -32,4 +32,4 @@ If you use this software, please cite the paper (see `CITATION.cff`).
 
 ## Licence
 
-Not chosen yet. Until a licence is added, all rights are reserved.
+MIT, see `LICENSE`.

@@ -179,7 +179,7 @@ f_H ──► WRF (per-axis) ──► v_ref ──►(+)──► PI ──► 
 
 ## 7. Release and data rights
 - `CITATION.cff` citing the paper DOI; README "How to cite".
-- Licence: owner decides (suggest BSD-3-Clause to match scikit-learn, or MIT).
+- Licence: **MIT** (owner's choice, 2026-12-21; set when the GitHub repo was created).
 - **Data:** collected at Loughborough University under EPSRC DigiTOP (EP/R032718/1) with human
   participants. Before committing or publishing any real data, the owner confirms (a) whether it is
   already in the Loughborough data repository (then link it, don't duplicate), and (b) that the
