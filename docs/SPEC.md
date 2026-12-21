@@ -66,7 +66,7 @@ class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):
         forest_params: dict | None = None,        # passed to RandomForestRegressor
         multioutput: Literal["separate", "shared"] = "separate",  # "separate" = paper (one forest per axis)
         weight_solver: Literal["lms", "lstsq", "nnls"] = "lms",   # "lms" = paper; others are extensions
-        learning_rate: float = 1e-3,              # α
+        learning_rate: float | Literal["auto"] = "auto",  # α; "auto" = 1/max‖[h(x),1]‖² (owner, 2026-12-21)
         max_iter: int = 100,                      # K_max (epochs)
         tol: float = 0.0,                         # C_th
         fit_intercept: bool = True,               # C0
@@ -92,10 +92,20 @@ class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):
     forests_: list[RandomForestRegressor]         # len == n_outputs ("separate") or 1 ("shared")
     weights_: ndarray                             # (n_outputs, n_estimators)
     intercept_: ndarray                           # (n_outputs,)
-    weight_history_: list[float]                  # J(W) per epoch, for convergence plots
+    weight_history_: list[float]                  # J(W) at the start, then per epoch (convergence plots)
+    n_iter_: int                                  # epochs run; added in Phase 2 (sklearn convention
+                                                  # for estimators with max_iter)
 
 def nrmse(y_true, y_pred, *, multioutput="raw_values") -> ndarray | float
 ```
+
+Phase 2 notes: with several outputs, LMS runs all outputs in one epoch loop (each output keeps its
+own weights and updates), so `weight_history_` and the stopping test use J summed over outputs.
+Fixed-step LMS diverges if `learning_rate ≥ 2 / max‖h(x)‖²`; `fit` then raises `FloatingPointError`
+with the bound for the data. The default `learning_rate="auto"` (owner decision 2026-12-21; the
+paper gives no α) uses 1 / max‖[h(x), 1]‖² on the weight-fitting data, half the stability bound;
+the resolved value is stored in `learning_rate_`. Runtime deps: `scikit-learn>=1.6` (public `validate_data`/tags API),
+`scipy` (NNLS).
 
 Module layout:
 ```

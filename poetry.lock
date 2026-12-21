@@ -6043,4 +6043,4 @@ test = ["pytest", "websockets"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10"
-content-hash = "fd3f03200ff740295db8360bb74d15c996e25de2610e382a7cb3ff2ff0ed80f4"
+content-hash = "2946f8fc7135325915179044247c3c844571b4320b1796958a2881238bc2b27d"

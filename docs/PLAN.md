@@ -19,13 +19,13 @@ Follow `docs/LEGACY_TRIAGE.md`.
       Workflow written (`.github/workflows/ci.yml`); not yet run, because there is no remote yet. Only Python 3.12 was tested locally.
 - [x] `README.md` stub, `CITATION.cff`, `LICENSE` placeholder. Licence: MIT (owner's choice). Repo: github.com/Yacoub1/wrforest (private).
 
-## Phase 2 — Core library
-- [ ] `metrics.nrmse` + tests.
-- [ ] `_solvers.lms` implementing Algorithm 4.1 (fixed loop condition), plus `lstsq`, `nnls`.
-- [ ] `WeightedRandomForestRegressor` per SPEC §2, including `from_forest`, `fit_weights`,
-      `partial_fit_weights`, `predict_trees`.
-- [ ] All SPEC §3 tests pass; coverage ≥ 90 % on `src/`.
-- [ ] Docstrings cite paper equations; extensions labelled.
+## Phase 2 — Core library ✅ (2026-12-21)
+- [x] `metrics.nrmse` + tests.
+- [x] `_solvers.lms` implementing Algorithm 4.1 (fixed loop condition), plus `lstsq`, `nnls`.
+- [x] `WeightedRandomForestRegressor` per SPEC §2, including `from_forest`, `fit_weights`,
+      `partial_fit_weights`, `predict_trees` (plus `n_iter_`, see SPEC §2 notes).
+- [x] All SPEC §3 tests pass; coverage ≥ 90 % on `src/` (99 %).
+- [x] Docstrings cite paper equations; extensions labelled.
 
 ## Phase 3 — Data
 - [ ] `notebooks/_support/convert_legacy.py` reads from `$WRF_LEGACY_DIR`, writes
