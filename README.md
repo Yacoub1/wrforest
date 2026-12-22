@@ -66,6 +66,7 @@ Main options (full list in [`docs/SPEC.md`](docs/SPEC.md) §2 and the docstrings
 | [`02_rf_vs_wrf_offline`](notebooks/02_rf_vs_wrf_offline.ipynb) | RF vs WRF on held-out demonstrations. |
 | [`03_closed_loop_control`](notebooks/03_closed_loop_control.ipynb) | RF and WRF as the human-intent model in a simulated velocity controller. |
 | [`04_quadruple_tank_benchmark`](notebooks/04_quadruple_tank_benchmark.ipynb) | Closed-loop benchmark on the quadruple-tank process: tree ensembles vs PI, NMPC, MLP and GP, with a pump fault and animations. |
+| [`05_transfer_by_reweighting`](notebooks/05_transfer_by_reweighting.ipynb) | Transfer: re-weighting trees grown on one plant with a short batch from a changed plant, offline and in closed loop. |
 
 They run top to bottom on the bundled sample data in about five minutes or less each. Robotics code lives only
 in the notebooks; the `wrforest` package has no robotics dependencies.
@@ -105,6 +106,15 @@ PI closes the loop:
 
 The trees work in the loop but do not beat PI on this smooth plant, while MLP and GP do slightly
 better. Online weighting learned the pump's gain loss, but its noisy updates made tracking worse.
+
+Notebook `05` tests what weighting is for: adapting trees grown on one plant with a short batch
+from a changed plant.
+- **Pump fault, offline:** re-weighting beat every RF alternative by 5–10 %, namely the source-only
+  RF, a new forest on the target data, and a pooled forest.
+- **Valve change, offline:** it did not help.
+- **Closed loop:** the paper's LMS gave large, mixed-sign weights that amplify sensor noise. The
+  non-negative solver (extension) avoids this.
+- **MLP:** fine-tuning was the most accurate transfer method offline.
 
 ## Relation to the paper
 

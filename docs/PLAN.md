@@ -50,6 +50,13 @@ Follow `docs/LEGACY_TRIAGE.md`.
       RF/WRF/MLP/GP + PI; pump-fault scenario with online weighting; two animations. Runs in
       about 5 min; see SPEC §6a.
 
+## Phase 4c — Transfer notebook ✅ (2026-12-21, owner request)
+- [x] `05_transfer_by_reweighting.ipynb`: re-weighting source trees on a changed plant vs RF/MLP
+      alternatives; offline over 5/15/30 min of target data, then closed loop; one animation.
+      About 4.5 min; see SPEC §6b.
+- [ ] ⏸ Owner decides: add a decaying LMS step and/or a ridge-to-1/T weight penalty as opt-in
+      extensions (motivated by notebook 05).
+
 ## Phase 5 — Docs and release prep ✅ (2026-12-21, except the owner decisions)
 - [x] README: what WRF is (3–4 sentences), install, 10-line usage example, notebook index,
       how to cite, relation to the paper, known deviations from the paper.

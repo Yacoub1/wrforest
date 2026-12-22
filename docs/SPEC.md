@@ -152,6 +152,7 @@ All in `notebooks/`, numbered, each opens with a short "what this shows" cell an
 | `01_hrc_data.ipynb` | Use case: load the HH and HR demos; summary statistics (samples, max force, max speed) with their definitions stated; force/velocity time series; the D1–D5 split. Cites the paper as the data source. It does not try to reproduce Tables 2–3 (owner decision 2026-12-21; the legacy definitions are documented in `docs/legacy_inventory.md` §11.2). |
 | `02_rf_vs_wrf_offline.ipynb` | Use case: RF vs WRF per axis (x/y/z) on HH and HR with the D1–D5 protocol; predicted vs. measured velocity on D5; NRMSE (Eq. 9–10); state the hyperparameters used. It does not compare against the paper's figures (owner decision 2026-12-21). |
 | `03_closed_loop_control.ipynb` | Simulated closed loop of paper Fig. 3 (see §6). |
+| `05_transfer_by_reweighting.ipynb` | Added 2026-12-21 at the owner's request: re-weighting source trees on a short batch from a changed plant vs RF/MLP alternatives, offline and in closed loop (see §6b). |
 | `04_quadruple_tank_benchmark.ipynb` | Added 2026-12-21 at the owner's request: tree ensembles in a closed loop on a standard process-control benchmark, compared with other controllers, with animations (see §6a). |
 
 ## 6a. Benchmark notebook (04)
@@ -173,6 +174,25 @@ All in `notebooks/`, numbered, each opens with a short "what this shows" cell an
 - **Result:** reported as it came out. The trees work in the loop but do not beat PI; MLP and GP
   do slightly better; online weighting learned the gain loss but made tracking worse. The notebook
   states this.
+
+## 6b. Transfer notebook (05)
+- **Source and targets:** the same plant and inverse model as notebook 04. Trees are grown on the
+  nominal plant. There are two changed target plants: pump 1 at 70 % gain, and γ1 = 0.60.
+- **Comparison:** given 5, 15 or 30 minutes of target data (3 batches each), the notebook compares
+  - WRF re-weighting (LMS; `nnls`/`lstsq` as extensions),
+  - RF on source only, on the target only, and on pooled data,
+  - MLP on source only, and fine-tuned (50 `partial_fit` passes; the source MLP is trained for
+    500 epochs without early stopping, which `partial_fit` requires).
+- **Closed loop:** every model gives the feedforward, with the PI of notebook 04.
+- **Post hoc:** the `nnls` closed-loop run was added after the first run, and is labelled so in
+  the notebook.
+- **Result, as it came out:**
+  - Offline, re-weighting beats every RF alternative for the pump fault by 5–10 %, but not for the
+    valve change.
+  - In closed loop the LMS-re-weighted WRF chatters, because its large mixed-sign weights amplify
+    sensor noise; `nnls` avoids this.
+  - Possible library extensions (owner decision): a decaying LMS step, or a ridge penalty towards
+    1/T.
 
 ## 6. Closed-loop control notebook (03)
 

@@ -27,3 +27,5 @@ First version. Not yet tagged or published.
 - Notebook `04`: closed-loop benchmark on the quadruple-tank process (Johansson 2000). It compares
   RF/WRF feedforward with PI, NMPC, MLP and GP, includes a pump-fault scenario with online
   weighting, and has animations.
+- Notebook `05`: transfer by re-weighting. Source trees are adapted to a changed plant with a short
+  target batch, and compared with RF and MLP alternatives, offline and in closed loop.
