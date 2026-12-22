@@ -53,16 +53,24 @@ class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):  # type: ign
         weights. ``"shared"`` is an extension.
     weight_solver : {"lms", "lstsq", "nnls"}, default="lms"
         How the tree weights are fitted. ``"lms"`` is the paper's Algorithm 4.1. **Extensions:**
-        ``"lstsq"`` solves the least-squares problem in closed form (optionally with a ridge
-        penalty ``alpha_ridge``); ``"nnls"`` constrains the weights to be non-negative.
+        ``"lstsq"`` solves the least-squares problem in closed form; ``"nnls"`` constrains the
+        weights to be non-negative. All three accept the ``alpha_ridge`` penalty.
     learning_rate : float or "auto", default="auto"
         LMS step size alpha, constant during the fit as in Algorithm 4.1. Fixed-step LMS is stable
         only if ``learning_rate < 2 / ||h(x)||^2``, where ``h(x)`` is the vector of tree
         predictions (plus 1 for the intercept). ``"auto"`` sets
         ``learning_rate = 1 / max_i ||h(x_i)||^2`` on the weight-fitting data, half that bound,
-        so it adapts to the scale of the target. The paper gives no value for alpha; ``"auto"``
-        is chosen for this library (owner decision 2026-12-21). The value used is stored in
-        ``learning_rate_``. Used by ``"lms"`` and :meth:`partial_fit_weights`.
+        so it adapts to the scale of the target. With a ridge penalty, ``alpha_ridge / n`` is
+        added to that squared norm, which keeps the penalised update stable. The paper gives no
+        value for alpha; ``"auto"`` is chosen for this library (owner decision 2026-12-21). The
+        value used is stored in ``learning_rate_``. Used by ``"lms"`` and
+        :meth:`partial_fit_weights`.
+    learning_rate_decay : float, default=0.0
+        **Extension, not in the paper.** In LMS epoch ``k`` the step is
+        ``learning_rate / (1 + learning_rate_decay * (k - 1))``. ``0`` keeps the paper's constant
+        step. With a constant step the weights keep wandering around the least-squares solution
+        and can grow large; a decaying step lets them settle. :meth:`partial_fit_weights`
+        continues the schedule, counting epochs with ``n_iter_``.
     max_iter : int, default=100
         Maximum number of LMS epochs (K_max).
     tol : float, default=0.0
@@ -72,7 +80,15 @@ class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):  # type: ign
     fit_intercept : bool, default=True
         Whether to fit the intercept ``C0``.
     alpha_ridge : float, default=0.0
-        L2 penalty on the weights, used only by ``weight_solver="lstsq"``.
+        **Extension, not in the paper.** Adds ``0.5 * alpha_ridge * ||w - w_ref||^2`` per output to
+        the cost of Eq. 8, for every weight solver and for :meth:`partial_fit_weights`; the
+        intercept is not penalised. ``0`` gives the paper's cost. The penalty is on the sum of
+        squared errors (not the mean), so a suitable value grows with the number of samples and
+        the square of the target scale.
+    ridge_target : {"zero", "uniform"}, default="zero"
+        **Extension.** The weights ``w_ref`` that ``alpha_ridge`` pulls towards: ``"zero"`` gives
+        classic ridge regression; ``"uniform"`` gives ``1/T``, the random forest, so that a large
+        ``alpha_ridge`` falls back to the plain forest average (with a fitted intercept).
     weight_fraction : float, default=0.3
         Used only when :meth:`fit` gets no ``X_weight``: the **last** ``weight_fraction`` of the
         rows (a contiguous block, not a random sample, because time-series rows are correlated)
@@ -130,6 +146,8 @@ class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):  # type: ign
         tol: float = 0.0,
         fit_intercept: bool = True,
         alpha_ridge: float = 0.0,
+        ridge_target: Literal["zero", "uniform"] = "zero",
+        learning_rate_decay: float = 0.0,
         weight_fraction: float = 0.3,
         shuffle: bool = True,
         random_state: int | np.random.RandomState | None = None,
@@ -143,6 +161,8 @@ class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):  # type: ign
         self.tol = tol
         self.fit_intercept = fit_intercept
         self.alpha_ridge = alpha_ridge
+        self.ridge_target = ridge_target
+        self.learning_rate_decay = learning_rate_decay
         self.weight_fraction = weight_fraction
         self.shuffle = shuffle
         self.random_state = random_state
@@ -175,6 +195,12 @@ class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):  # type: ign
             raise ValueError(f"max_iter must be a non-negative integer; got {self.max_iter!r}.")
         if self.alpha_ridge < 0:
             raise ValueError(f"alpha_ridge must be >= 0; got {self.alpha_ridge!r}.")
+        if self.ridge_target not in ("zero", "uniform"):
+            raise ValueError(
+                f"ridge_target must be 'zero' or 'uniform'; got {self.ridge_target!r}."
+            )
+        if self.learning_rate_decay < 0:
+            raise ValueError(f"learning_rate_decay must be >= 0; got {self.learning_rate_decay!r}.")
         if not 0 < self.weight_fraction < 1:
             raise ValueError(f"weight_fraction must be in (0, 1); got {self.weight_fraction!r}.")
         reserved = [k for k in _RESERVED_FOREST_PARAMS if k in (self.forest_params or {})]
@@ -288,18 +314,26 @@ class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):  # type: ign
         self.learning_rate_ = float("nan")
 
     def _resolve_learning_rate(self, H: NDArray[np.float64]) -> float:
-        """Return the LMS step size; ``"auto"`` gives ``1 / max ||[h(x), 1]||^2`` over H."""
+        """Return the LMS step; ``"auto"`` is ``1 / (max ||[h(x), 1]||^2 + alpha_ridge / n)``."""
         if isinstance(self.learning_rate, str):
             sq_norm = float(np.max(np.sum(H**2, axis=2))) + float(self.fit_intercept)
+            sq_norm += float(self.alpha_ridge) / max(H.shape[0], 1)
             rate = 1.0 / sq_norm if sq_norm > 0 else 1.0
         else:
             rate = float(self.learning_rate)
         self.learning_rate_ = rate
         return rate
 
+    def _ridge_reference(self) -> NDArray[np.float64]:
+        """Return ``w_ref`` for the ridge penalty: zeros or the uniform weights ``1/T``."""
+        n_trees = self.weights_.shape[1]
+        fill = 0.0 if self.ridge_target == "zero" else 1.0 / n_trees
+        return np.full((self.n_outputs_, n_trees), fill)
+
     def _fit_weights_arrays(self, X: NDArray[np.float64], Y: NDArray[np.float64]) -> None:
         self._init_weights()
         H = self._tree_predictions(X)
+        alpha, W_ref = float(self.alpha_ridge), self._ridge_reference()
         if self.weight_solver == "lms":
             W, c, history = _solvers.lms(
                 H,
@@ -312,6 +346,9 @@ class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):  # type: ign
                 fit_intercept=self.fit_intercept,
                 shuffle=self.shuffle,
                 rng=self._weight_rng,
+                learning_rate_decay=float(self.learning_rate_decay),
+                alpha_ridge=alpha,
+                W_ref=W_ref,
             )
         elif self.weight_solver == "lstsq":
             W, c, history = _solvers.lstsq(
@@ -320,11 +357,18 @@ class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):  # type: ign
                 self.weights_,
                 self.intercept_,
                 fit_intercept=self.fit_intercept,
-                alpha_ridge=self.alpha_ridge,
+                alpha_ridge=alpha,
+                W_ref=W_ref,
             )
         else:
             W, c, history = _solvers.nnls(
-                H, Y, self.weights_, self.intercept_, fit_intercept=self.fit_intercept
+                H,
+                Y,
+                self.weights_,
+                self.intercept_,
+                fit_intercept=self.fit_intercept,
+                alpha_ridge=alpha,
+                W_ref=W_ref,
             )
         self.weights_, self.intercept_, self.weight_history_ = W, c, history
         self.n_iter_ = len(history) - 1
@@ -360,9 +404,10 @@ class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):  # type: ign
         **Extension, not in the paper.** Updating the weights while the model is in use is the
         online weighting that the paper names as future work. The update rule is that of
         Algorithm 4.1 with ``learning_rate``, ``fit_intercept`` and ``shuffle``, whatever
-        ``weight_solver`` is. Each call appends the cost on its batch after the update to
-        ``weight_history_`` (preceded, if the history is empty, by the cost before it) and adds 1
-        to ``n_iter_``.
+        ``weight_solver`` is, plus the extensions ``learning_rate_decay`` (epoch ``k`` is
+        ``n_iter_ + 1``) and ``alpha_ridge`` (the full penalty applies to each batch). Each call
+        appends the cost on its batch after the update to ``weight_history_`` (preceded, if the
+        history is empty, by the cost before it) and adds 1 to ``n_iter_``.
 
         Parameters
         ----------
@@ -393,6 +438,10 @@ class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):  # type: ign
             fit_intercept=self.fit_intercept,
             shuffle=self.shuffle,
             rng=self._weight_rng,
+            learning_rate_decay=float(self.learning_rate_decay),
+            first_epoch=self.n_iter_ + 1,
+            alpha_ridge=float(self.alpha_ridge),
+            W_ref=self._ridge_reference(),
         )
         self.weights_, self.intercept_ = W, c
         if not self.weight_history_:

@@ -54,8 +54,15 @@ Follow `docs/LEGACY_TRIAGE.md`.
 - [x] `05_transfer_by_reweighting.ipynb`: re-weighting source trees on a changed plant vs RF/MLP
       alternatives; offline over 5/15/30 min of target data, then closed loop; one animation.
       About 4.5 min; see SPEC §6b.
-- [ ] ⏸ Owner decides: add a decaying LMS step and/or a ridge-to-1/T weight penalty as opt-in
-      extensions (motivated by notebook 05).
+- [x] Owner decided (2026-12-22): add both as opt-in extensions; see Phase 4d.
+
+## Phase 4d — Regularised re-weighting ✅ (2026-12-22, owner request)
+- [x] `learning_rate_decay` (LMS step α/(1 + d(k−1))) and `ridge_target` (`"zero"` / `"uniform"`);
+      `alpha_ridge` now works with every solver and with `partial_fit_weights`. Defaults unchanged.
+      Tests in `tests/test_solvers.py` and `tests/test_estimator.py`.
+- [x] `06_regularised_reweighting.ipynb`: both extensions on notebook 05's transfer test and
+      notebook 04's online scenario. About 3.7 min with 8 cores (the 18 batches run in parallel
+      with joblib); see SPEC §6c.
 
 ## Phase 5 — Docs and release prep ✅ (2026-12-21, except the owner decisions)
 - [x] README: what WRF is (3–4 sentences), install, 10-line usage example, notebook index,

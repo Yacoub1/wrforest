@@ -105,3 +105,52 @@ def test_lms_divergence_raises():
     H, Y, W0, c0, _, _ = _linear_problem(n=100)
     with pytest.raises(FloatingPointError, match="learning_rate"):
         _lms(H * 1e3, Y * 1e3, W0, c0, learning_rate=1.0, max_iter=5)
+
+
+def test_lstsq_ridge_pulls_towards_reference():
+    H, Y, W0, c0, _, _ = _linear_problem(n=200)
+    W, *_ = _solvers.lstsq(H, Y, W0, c0, fit_intercept=True, alpha_ridge=1e8, W_ref=W0)
+    np.testing.assert_allclose(W, W0, atol=1e-4)
+
+
+def test_nnls_ridge_pulls_towards_reference():
+    H, Y, W0, c0, _, _ = _linear_problem(n=200)
+    W, *_ = _solvers.nnls(H, Y, W0, c0, fit_intercept=True, alpha_ridge=1e8, W_ref=W0)
+    np.testing.assert_allclose(W, W0, atol=1e-4)
+    assert np.all(W >= 0)
+
+
+def test_lms_with_decay_and_ridge_converges_to_ridge_lstsq():
+    H, Y, W0, c0, _, _ = _linear_problem(n=500, noise=0.5)
+    W_ref = np.full_like(W0, 0.3)
+    W_ls, c_ls, _ = _solvers.lstsq(H, Y, W0, c0, fit_intercept=True, alpha_ridge=200.0, W_ref=W_ref)
+    W, c, _ = _lms(
+        H,
+        Y,
+        W0,
+        c0,
+        learning_rate=5e-3,
+        learning_rate_decay=0.2,
+        max_iter=300,
+        alpha_ridge=200.0,
+        W_ref=W_ref,
+    )
+    np.testing.assert_allclose(W, W_ls, atol=1e-2)
+    np.testing.assert_allclose(c, c_ls, atol=1e-2)
+
+
+def test_lms_first_epoch_continues_schedule():
+    H, Y, W0, c0, _, _ = _linear_problem(n=100)
+    kw = {"shuffle": False, "learning_rate_decay": 0.7}
+    W2, c2, _ = _lms(H, Y, W0, c0, max_iter=2, **kw)
+    W1, c1, _ = _lms(H, Y, W0, c0, max_iter=1, **kw)
+    W1, c1, _ = _lms(H, Y, W1, c1, max_iter=1, first_epoch=2, **kw)
+    np.testing.assert_allclose(W1, W2)
+    np.testing.assert_allclose(c1, c2)
+
+
+def test_lms_defaults_have_no_penalty_or_decay():
+    H, Y, W0, c0, _, _ = _linear_problem(n=100)
+    a = _lms(H, Y, W0, c0, max_iter=3, shuffle=False)
+    b = _lms(H, Y, W0, c0, max_iter=3, shuffle=False, learning_rate_decay=0.0, alpha_ridge=0.0)
+    np.testing.assert_array_equal(a[0], b[0])

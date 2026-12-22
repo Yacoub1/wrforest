@@ -47,8 +47,10 @@ Main options (full list in [`docs/SPEC.md`](docs/SPEC.md) §2 and the docstrings
 
 | Parameter / method | Default | What it does |
 |---|---|---|
-| `weight_solver` | `"lms"` | `"lms"` is the paper's Algorithm 4.1. `"lstsq"` (closed-form, optional ridge) and `"nnls"` (non-negative weights) are extensions. |
+| `weight_solver` | `"lms"` | `"lms"` is the paper's Algorithm 4.1. `"lstsq"` (closed form) and `"nnls"` (non-negative weights) are extensions. |
 | `learning_rate` | `"auto"` | LMS step size α. `"auto"` uses 1 / max‖[h(x), 1]‖², half the stability bound. |
+| `learning_rate_decay` | `0.0` | Extension: step α / (1 + d·(k − 1)) in epoch k. `0` is the paper's constant step. Recommended (e.g. `1`) when re-weighting on a small or shifted dataset; see notebook 06. |
+| `alpha_ridge`, `ridge_target` | `0.0`, `"zero"` | Extension: adds ½λ‖w − w_ref‖² to Eq. 8, for every solver. `ridge_target="uniform"` pulls the weights towards 1/T, the plain forest. |
 | `max_iter`, `tol` | `100`, `0.0` | Epoch limit K_max and cost threshold C_th. |
 | `multioutput` | `"separate"` | One forest per output, as in the paper. `"shared"` (one multi-output forest) is an extension. |
 | `forest_params` | `None` | Passed to `sklearn.ensemble.RandomForestRegressor`. |
@@ -67,6 +69,7 @@ Main options (full list in [`docs/SPEC.md`](docs/SPEC.md) §2 and the docstrings
 | [`03_closed_loop_control`](notebooks/03_closed_loop_control.ipynb) | RF and WRF as the human-intent model in a simulated velocity controller. |
 | [`04_quadruple_tank_benchmark`](notebooks/04_quadruple_tank_benchmark.ipynb) | Closed-loop benchmark on the quadruple-tank process: tree ensembles vs PI, NMPC, MLP and GP, with a pump fault and animations. |
 | [`05_transfer_by_reweighting`](notebooks/05_transfer_by_reweighting.ipynb) | Transfer: re-weighting trees grown on one plant with a short batch from a changed plant, offline and in closed loop. |
+| [`06_regularised_reweighting`](notebooks/06_regularised_reweighting.ipynb) | The decaying LMS step and the ridge towards 1/T (extensions) on notebook 05's transfer test and notebook 04's online-weighting scenario. |
 
 They run top to bottom on the bundled sample data in about five minutes or less each. Robotics code lives only
 in the notebooks; the `wrforest` package has no robotics dependencies.
@@ -115,6 +118,15 @@ from a changed plant.
 - **Closed loop:** the paper's LMS gave large, mixed-sign weights that amplify sensor noise. The
   non-negative solver (extension) avoids this.
 - **MLP:** fine-tuning was the most accurate transfer method offline.
+
+Notebook `06` repeats that test with two opt-in extensions:
+- **Decaying LMS step** (`learning_rate_decay=1`): re-weighting then beat every RF alternative by
+  13–22 % on the pump fault and by about 11 % on the valve change (with 15–30 min of data; a tie
+  with 5 min). Noise sensitivity fell to about that of a newly grown forest.
+- **Closed loop:** IAE on the pump fault fell from 502 to 440, level with the RF but still behind
+  PI alone (394). On the valve change it was the best controller (393, against PI 428 and RF 408).
+- **Ridge towards 1/T,** with λ chosen by cross-validation on the target batch: almost no change
+  on top of the decay. It did not fix online weighting either (IAE 542–549, against 545).
 
 ## Relation to the paper
 

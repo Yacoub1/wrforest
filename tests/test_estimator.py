@@ -207,6 +207,8 @@ def test_unfitted_methods_raise():
         ({"learning_rate": "fast"}, "learning_rate"),
         ({"max_iter": -1}, "max_iter"),
         ({"alpha_ridge": -1.0}, "alpha_ridge"),
+        ({"ridge_target": "rf"}, "ridge_target"),
+        ({"learning_rate_decay": -0.5}, "learning_rate_decay"),
         ({"weight_fraction": 1.0}, "weight_fraction"),
         ({"forest_params": {"n_estimators": 3}}, "forest_params"),
     ],
@@ -273,3 +275,64 @@ def test_fixed_learning_rate_is_recorded():
     wrf = WeightedRandomForestRegressor(n_estimators=5, max_iter=1, learning_rate=1e-4)
     wrf.fit(X[:200], y[:200], X_weight=X[200:], y_weight=y[200:])
     assert wrf.learning_rate_ == 1e-4
+
+
+@pytest.mark.parametrize("solver", ["lms", "lstsq", "nnls"])
+def test_strong_uniform_ridge_falls_back_to_forest(solver):
+    X, y = _data(n=200)
+    wrf = WeightedRandomForestRegressor(
+        n_estimators=10,
+        weight_solver=solver,
+        alpha_ridge=1e9,
+        ridge_target="uniform",
+        learning_rate_decay=1.0,
+        random_state=0,
+    ).fit(X[:120], y[:120], X_weight=X[120:], y_weight=y[120:])
+    np.testing.assert_allclose(wrf.weights_, 0.1, atol=1e-4)
+
+
+def test_uniform_ridge_shrinks_weights_towards_forest():
+    X, y = _data(n=200)
+    common = {"n_estimators": 10, "weight_solver": "lstsq", "random_state": 0}
+    data = (X[:120], y[:120])
+    weight = {"X_weight": X[120:150], "y_weight": y[120:150]}
+    free = WeightedRandomForestRegressor(**common).fit(*data, **weight)
+    held = WeightedRandomForestRegressor(**common, alpha_ridge=1.0, ridge_target="uniform")
+    held.fit(*data, **weight)
+    assert np.abs(held.weights_ - 0.1).sum() < np.abs(free.weights_ - 0.1).sum()
+
+
+def test_learning_rate_decay_settles_lms():
+    X, y = _data(n=300)
+    common = {"n_estimators": 10, "max_iter": 50, "random_state": 0}
+    data = (X[:200], y[:200])
+    weight = {"X_weight": X[200:], "y_weight": y[200:]}
+    const = WeightedRandomForestRegressor(**common).fit(*data, **weight)
+    decay = WeightedRandomForestRegressor(**common, learning_rate_decay=1.0).fit(*data, **weight)
+    # With a 1/k step the cost changes less and less from epoch to epoch.
+    assert (
+        np.abs(np.diff(decay.weight_history_[-10:])).max()
+        < np.abs(np.diff(const.weight_history_[-10:])).max()
+    )
+
+
+def test_defaults_are_the_paper_algorithm():
+    wrf = WeightedRandomForestRegressor()
+    assert wrf.alpha_ridge == 0.0
+    assert wrf.learning_rate_decay == 0.0
+    assert wrf.weight_solver == "lms"
+
+
+def test_partial_fit_weights_continues_decay_schedule():
+    X, y = _data(n=200)
+    common = {"n_estimators": 5, "max_iter": 0, "shuffle": False, "random_state": 0}
+    data = (X[:100], y[:100])
+    weight = {"X_weight": X[100:], "y_weight": y[100:]}
+    a = WeightedRandomForestRegressor(**common, learning_rate=1e-3, learning_rate_decay=1.0)
+    a.fit(*data, **weight)
+    b = WeightedRandomForestRegressor(**common, learning_rate=1e-3).fit(*data, **weight)
+    for _ in range(2):
+        a.partial_fit_weights(X[100:], y[100:])
+    b.partial_fit_weights(X[100:], y[100:])
+    b.set_params(learning_rate=0.5e-3).partial_fit_weights(X[100:], y[100:])
+    np.testing.assert_allclose(a.weights_, b.weights_)

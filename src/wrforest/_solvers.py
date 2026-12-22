@@ -9,6 +9,10 @@ Each solver returns ``(W, c, history)``, where ``history`` holds the cost J(W) o
 ``J = 0.5 * sum of squared residuals`` summed over outputs, first at the starting weights and then
 after every epoch (closed-form solvers count as one epoch).
 
+The ridge penalty ``0.5 * alpha_ridge * ||w - w_ref||^2`` (per output; the intercept is never
+penalised) and the decaying LMS step are **extensions, not in the paper**. ``history`` always
+records the unpenalised cost of Eq. 8.
+
 Reference: Al-Yacoub et al., RCIM 69 (2021) 102111, §4.2, Eq. 7-8, Algorithm 4.1.
 """
 
@@ -58,6 +62,10 @@ def lms(
     fit_intercept: bool,
     shuffle: bool,
     rng: np.random.RandomState,
+    learning_rate_decay: float = 0.0,
+    first_epoch: int = 1,
+    alpha_ridge: float = 0.0,
+    W_ref: FloatArray | None = None,
 ) -> tuple[FloatArray, FloatArray, list[float]]:
     """Fit tree weights by least-mean-squares / stochastic gradient descent (paper Algorithm 4.1).
 
@@ -65,8 +73,16 @@ def lms(
     order if ``shuffle``) updates, independently for each output::
 
         e_i = y_i - (w . h(x_i) + C0)
-        w  <- w  + learning_rate * e_i * h(x_i)
-        C0 <- C0 + learning_rate * e_i          (only if fit_intercept)
+        w  <- w  + a_k * (e_i * h(x_i) - (alpha_ridge / n) * (w - w_ref))
+        C0 <- C0 + a_k * e_i                    (only if fit_intercept)
+
+    with the step ``a_k = learning_rate / (1 + learning_rate_decay * (k - 1))`` in epoch ``k``.
+    With the defaults (``learning_rate_decay = 0``, ``alpha_ridge = 0``) this is Algorithm 4.1
+    exactly: a constant step and no penalty. **Extensions, not in the paper:** a positive
+    ``learning_rate_decay`` shrinks the step from epoch to epoch (a Robbins-Monro ``1/k`` schedule,
+    under which the iterates settle instead of wandering around the minimum); a positive
+    ``alpha_ridge`` adds ``0.5 * alpha_ridge * ||w - w_ref||^2`` to the cost, spread evenly over the
+    ``n`` samples of an epoch.
 
     The paper's pseudo-code reads ``while k <= K_max OR J(W) <= C_th``; that condition never stops
     the loop in the intended way. This implements the intended ``AND J(W) > C_th``.
@@ -90,11 +106,20 @@ def lms(
         Whether to visit samples in a new random order each epoch.
     rng : numpy.random.RandomState
         Source of randomness for shuffling.
+    learning_rate_decay : float, default=0.0
+        Non-negative step decay (extension).
+    first_epoch : int, default=1
+        Index ``k`` of the first epoch run here, so that a schedule can continue across calls.
+    alpha_ridge : float, default=0.0
+        Non-negative ridge penalty (extension).
+    W_ref : ndarray of shape (n_outputs, n_trees), optional
+        Weights the penalty pulls towards; zeros if not given.
 
     Returns
     -------
     W, c, history
-        Fitted weights, intercepts and the cost before and after each epoch.
+        Fitted weights, intercepts and the cost (Eq. 8, without the penalty) before and after
+        each epoch.
 
     Raises
     ------
@@ -106,21 +131,27 @@ def lms(
     n_samples = H.shape[0]
     history = [cost(H, Y, W, c)]
     order = np.arange(n_samples)
+    W_ref = np.zeros_like(W) if W_ref is None else W_ref
+    shrink = alpha_ridge / max(n_samples, 1)
 
     k = 1
     while k <= max_iter and history[-1] > tol:
+        step = learning_rate / (1.0 + learning_rate_decay * (first_epoch + k - 2))
         if shuffle:
             rng.shuffle(order)
         with np.errstate(over="ignore", invalid="ignore"):
             for i in order:
                 h = H[i]
                 e = Y[i] - (np.einsum("ot,ot->o", W, h) + c)
-                W += learning_rate * e[:, np.newaxis] * h
+                grad = e[:, np.newaxis] * h
+                if shrink:
+                    grad -= shrink * (W - W_ref)
+                W += step * grad
                 if fit_intercept:
-                    c += learning_rate * e
+                    c += step * e
             J = cost(H, Y, W, c)
         if not np.isfinite(J):
-            bound = 2.0 / float(np.max(np.sum(H**2, axis=2)))
+            bound = 2.0 / (float(np.max(np.sum(H**2, axis=2))) + shrink)
             raise FloatingPointError(
                 f"LMS diverged in epoch {k} (cost is not finite). Reduce learning_rate: it is "
                 f"{learning_rate:g}, and LMS on this data is stable only below about {bound:.3g} "
@@ -141,6 +172,18 @@ def _center(
     return Ho, yo, np.zeros(Ho.shape[1]), 0.0
 
 
+def _augment(
+    Hc: FloatArray, yc: FloatArray, alpha_ridge: float, w_ref: FloatArray | None
+) -> tuple[FloatArray, FloatArray]:
+    """Append rows so that least squares on the result adds ``alpha_ridge * ||w - w_ref||^2``."""
+    if alpha_ridge <= 0:
+        return Hc, yc
+    n_trees = Hc.shape[1]
+    root = np.sqrt(alpha_ridge)
+    target = np.zeros(n_trees) if w_ref is None else root * w_ref
+    return np.vstack([Hc, root * np.eye(n_trees)]), np.concatenate([yc, target])
+
+
 def lstsq(
     H: FloatArray,
     Y: FloatArray,
@@ -149,13 +192,15 @@ def lstsq(
     *,
     fit_intercept: bool,
     alpha_ridge: float,
+    W_ref: FloatArray | None = None,
 ) -> tuple[FloatArray, FloatArray, list[float]]:
     """Closed-form (ridge) least-squares tree weights.
 
     **Extension, not in the paper.**
 
-    Minimises Eq. 8 plus ``0.5 * alpha_ridge * ||w||^2`` exactly, per output; the intercept is not
-    penalised. This is the point that LMS (Algorithm 4.1) converges to when ``alpha_ridge = 0``.
+    Minimises Eq. 8 plus ``0.5 * alpha_ridge * ||w - w_ref||^2`` exactly, per output; the
+    intercept is not penalised. This is the point that LMS (Algorithm 4.1) converges to when its
+    step decays and it has the same penalty.
 
     Parameters
     ----------
@@ -167,6 +212,8 @@ def lstsq(
         Whether to fit the intercept C0.
     alpha_ridge : float
         Non-negative L2 penalty on the weights.
+    W_ref : ndarray of shape (n_outputs, n_trees), optional
+        Weights the penalty pulls towards; zeros if not given.
 
     Returns
     -------
@@ -178,9 +225,7 @@ def lstsq(
     c_new = np.zeros(n_outputs)
     for o in range(n_outputs):
         Hc, yc, h_mean, y_mean = _center(H[:, o, :], Y[:, o], fit_intercept)
-        if alpha_ridge > 0:
-            Hc = np.vstack([Hc, np.sqrt(alpha_ridge) * np.eye(n_trees)])
-            yc = np.concatenate([yc, np.zeros(n_trees)])
+        Hc, yc = _augment(Hc, yc, alpha_ridge, None if W_ref is None else W_ref[o])
         W_new[o] = np.linalg.lstsq(Hc, yc, rcond=None)[0]
         if fit_intercept:
             c_new[o] = y_mean - float(h_mean @ W_new[o])
@@ -194,12 +239,16 @@ def nnls(
     c: FloatArray,
     *,
     fit_intercept: bool,
+    alpha_ridge: float = 0.0,
+    W_ref: FloatArray | None = None,
 ) -> tuple[FloatArray, FloatArray, list[float]]:
     """Non-negative least-squares tree weights (``w >= 0``).
 
     **Extension, not in the paper.**
 
-    Uses :func:`scipy.optimize.nnls`. The intercept, if fitted, is unconstrained.
+    Uses :func:`scipy.optimize.nnls`, optionally with the penalty
+    ``0.5 * alpha_ridge * ||w - w_ref||^2``. The intercept, if fitted, is unconstrained and not
+    penalised.
 
     Parameters
     ----------
@@ -209,6 +258,10 @@ def nnls(
         Starting weights and intercepts; used only for the first entry of ``history``.
     fit_intercept : bool
         Whether to fit the intercept C0.
+    alpha_ridge : float, default=0.0
+        Non-negative L2 penalty on the weights.
+    W_ref : ndarray of shape (n_outputs, n_trees), optional
+        Weights the penalty pulls towards; zeros if not given.
 
     Returns
     -------
@@ -220,6 +273,7 @@ def nnls(
     c_new = np.zeros(n_outputs)
     for o in range(n_outputs):
         Hc, yc, h_mean, y_mean = _center(H[:, o, :], Y[:, o], fit_intercept)
+        Hc, yc = _augment(Hc, yc, alpha_ridge, None if W_ref is None else W_ref[o])
         W_new[o] = _scipy_nnls(Hc, yc)[0]
         if fit_intercept:
             c_new[o] = y_mean - float(h_mean @ W_new[o])

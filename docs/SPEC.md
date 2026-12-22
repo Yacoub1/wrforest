@@ -70,7 +70,9 @@ class WeightedRandomForestRegressor(RegressorMixin, BaseEstimator):
         max_iter: int = 100,                      # K_max (epochs)
         tol: float = 0.0,                         # C_th
         fit_intercept: bool = True,               # C0
-        alpha_ridge: float = 0.0,                 # only for "lstsq"
+        alpha_ridge: float = 0.0,                 # extension: ½λ‖w − w_ref‖², every solver (2026-12-22)
+        ridge_target: Literal["zero", "uniform"] = "zero",  # extension: w_ref = 0 or 1/T (2026-12-22)
+        learning_rate_decay: float = 0.0,         # extension: LMS step α/(1 + d(k−1)) (2026-12-22)
         weight_fraction: float = 0.3,             # used only if no X_weight is given
         shuffle: bool = True,
         random_state: int | None = None,
@@ -104,7 +106,15 @@ own weights and updates), so `weight_history_` and the stopping test use J summe
 Fixed-step LMS diverges if `learning_rate ≥ 2 / max‖h(x)‖²`; `fit` then raises `FloatingPointError`
 with the bound for the data. The default `learning_rate="auto"` (owner decision 2026-12-21; the
 paper gives no α) uses 1 / max‖[h(x), 1]‖² on the weight-fitting data, half the stability bound;
-the resolved value is stored in `learning_rate_`. Runtime deps: `scikit-learn>=1.6` (public `validate_data`/tags API),
+the resolved value is stored in `learning_rate_`. With `alpha_ridge > 0`, `"auto"` adds
+`alpha_ridge / n` to the squared norm, so the penalised update stays stable.
+
+**Extensions added 2026-12-22 at the owner's request** (motivated by notebook 05): `alpha_ridge`
+now applies to every solver and to `partial_fit_weights`, `ridge_target="uniform"` pulls the
+weights towards 1/T, and `learning_rate_decay` shrinks the LMS step per epoch
+(`partial_fit_weights` continues the schedule, counting epochs with `n_iter_`). The defaults (0,
+"zero", 0) leave the paper's Algorithm 4.1 unchanged. `weight_history_` always records the
+unpenalised cost of Eq. 8. Runtime deps: `scikit-learn>=1.6` (public `validate_data`/tags API),
 `scipy` (NNLS).
 
 Module layout:
@@ -112,7 +122,7 @@ Module layout:
 src/wrforest/
   __init__.py        # exports, __version__
   estimator.py       # WeightedRandomForestRegressor
-  _solvers.py        # lms (Alg. 4.1), lstsq (closed-form ridge), nnls (scipy.optimize.nnls)
+  _solvers.py        # lms (Alg. 4.1, opt. decay/ridge), lstsq (closed-form ridge), nnls (opt. ridge)
   metrics.py         # nrmse
   py.typed
 ```
@@ -154,6 +164,7 @@ All in `notebooks/`, numbered, each opens with a short "what this shows" cell an
 | `03_closed_loop_control.ipynb` | Simulated closed loop of paper Fig. 3 (see §6). |
 | `05_transfer_by_reweighting.ipynb` | Added 2026-12-21 at the owner's request: re-weighting source trees on a short batch from a changed plant vs RF/MLP alternatives, offline and in closed loop (see §6b). |
 | `04_quadruple_tank_benchmark.ipynb` | Added 2026-12-21 at the owner's request: tree ensembles in a closed loop on a standard process-control benchmark, compared with other controllers, with animations (see §6a). |
+| `06_regularised_reweighting.ipynb` | Added 2026-12-22 at the owner's request: the decaying LMS step and ridge-to-1/T extensions on notebook 05's transfer test and notebook 04's online scenario (see §6c). |
 
 ## 6a. Benchmark notebook (04)
 - **Plant:** quadruple-tank process, K.H. Johansson, IEEE TCST 8(3) (2000), Eq. 1, minimum-phase
@@ -191,8 +202,26 @@ All in `notebooks/`, numbered, each opens with a short "what this shows" cell an
     valve change.
   - In closed loop the LMS-re-weighted WRF chatters, because its large mixed-sign weights amplify
     sensor noise; `nnls` avoids this.
-  - Possible library extensions (owner decision): a decaying LMS step, or a ridge penalty towards
-    1/T.
+  - This motivated the two extensions tested in notebook 06 (§6c).
+
+## 6c. Regularised re-weighting notebook (06)
+- **Set-up:** notebook 05's source trees, targets, batches and validation runs, unchanged.
+- **Fixed before the run (chosen):** `learning_rate_decay=1`; λ = f·s with
+  f ∈ {1e-3, 1e-2, 1e-1, 1}, chosen by blocked 3-fold CV (mean squared error) on the target batch
+  only, where s is the mean over trees of Σᵢ hⱼ(xᵢ)².
+- **Compared:** paper LMS, LMS + decay, LMS + decay + ridge to 1/T, closed-form ridge to 1/T, and
+  RF on source / target / pooled data. Then closed loop on both targets, and notebook 04's fault
+  scenario with online weighting, with and without the ridge.
+- **Post hoc:** the online ridge with f = 0.1 and f = 1 was added after the CV-chosen λ changed
+  nothing; it is labelled so.
+- **Result, as it came out:**
+  - The decay does the work. It beats every RF alternative by 13–22 % (pump) and about 11 %
+    (valve, 15–30 min), keeps the weights moderate and the noise sensitivity close to a new
+    forest's.
+  - The CV-chosen ridge adds almost nothing on top; the closed-form ridge with the same λ is less
+    reliable.
+  - In closed loop: pump fault 440 (paper LMS 502, RF 427, PI 394); valve change 393, the best.
+  - Online weighting is not fixed by the ridge (IAE 542–549 against 545).
 
 ## 6. Closed-loop control notebook (03)
 

@@ -11,6 +11,7 @@ Each notebook shows one use of `wrforest`. They run top to bottom on the bundled
 | `03_closed_loop_control.ipynb` | Use case: simulated closed-loop control. |
 | `04_quadruple_tank_benchmark.ipynb` | Benchmark: tree ensembles in a closed loop on the quadruple-tank process vs PI, NMPC, MLP and GP, with animations. |
 | `05_transfer_by_reweighting.ipynb` | Transfer: re-weight trees grown on one plant using a short batch from a changed plant, vs RF and MLP alternatives. |
+| `06_regularised_reweighting.ipynb` | The decaying LMS step and the ridge towards 1/T (extensions) on the transfer test of 05 and the online scenario of 04. |
 
 `_support/` holds helper code for these notebooks only. The `wrforest` package never imports it.
 Install the notebook dependencies with `poetry install --with dev,notebooks`.

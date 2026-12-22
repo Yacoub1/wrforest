@@ -16,9 +16,12 @@ First version. Not yet tagged or published.
   - Weights start at `1/T` and the intercept at 0, so the untrained WRF equals the RF.
   - `learning_rate="auto"` (default) uses α = 1 / max‖[h(x), 1]‖², half the LMS stability bound.
     The paper gives no α.
-  - Extensions, not in the paper: `weight_solver="lstsq"` (closed-form, optional ridge) and
+  - Extensions, not in the paper: `weight_solver="lstsq"` (closed form) and
     `"nnls"` (non-negative weights), `multioutput="shared"`, `from_forest` and
     `partial_fit_weights` (online weighting).
+  - Extensions, not in the paper: `alpha_ridge` (for every solver) with
+    `ridge_target="zero"|"uniform"` (penalty towards 0 or towards the forest's 1/T), and
+    `learning_rate_decay` (LMS step α / (1 + d·(k − 1))). The defaults keep Algorithm 4.1.
 - `nrmse`: RMSE normalised by the range of the target (paper Eq. 9–10).
 - Co-manipulation use-case data in `data/` (CC BY 4.0): five human–human and five human–robot
   demonstrations, processed in full and as a small sample.
@@ -29,3 +32,5 @@ First version. Not yet tagged or published.
   weighting, and has animations.
 - Notebook `05`: transfer by re-weighting. Source trees are adapted to a changed plant with a short
   target batch, and compared with RF and MLP alternatives, offline and in closed loop.
+- Notebook `06`: the decaying LMS step and the ridge towards 1/T on notebook 05's transfer test and
+  notebook 04's online-weighting scenario.
